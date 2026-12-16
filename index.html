@@ -969,7 +969,7 @@ html body #title-screen.v2317-static-title{position:fixed!important;inset:0!impo
 <button class="title-btn primary" onclick="drawCompanion()" style="width:auto;padding:10px 16px;">🎴 1回引く（1ポイント）</button>
 <button id="bq-ten-gacha-btn" class="title-btn primary" onclick="drawCompanionTen()" style="width:auto;padding:10px 16px;background:#7c3aed;">🎴 10連ガチャ（10ポイント）</button>
 </div>
-<p style="font-size:12px;color:#94a3b8;">第一章の敵を1体倒すごとにガチャポイントを1獲得。第二章以降の敵やデイリー目標ではポイントは増えません。仲間は全10種類（R 9種・SR 1種）。SSR・URは超低確率で出現（各0.00001%）。引いた結果はその場で確定してセーブされ、引き直しはありません。重複した仲間はゴールドに変換されます。</p>
+<p>クエストをクリアするたびに、その章のガチャポイントを1獲得。仲間召喚で受け取れます。</p>
 <div class="daily-goals" id="daily-goals-box"></div>
 <h4 style="color:#67e8f9;">【 第一章・仲間図鑑 】</h4>
 <div class="companion-grid" id="companion-list"></div>
@@ -2212,7 +2212,7 @@ html body #title-screen.v2317-static-title{position:fixed!important;inset:0!impo
     let currentMp = 3;
     let gachaPoints = 0;
     let companions = [];
-    let gachaHistory = [];
+    let gachaHistory = [], pendingAllies=[];
     let battleCombo = 0;
     let wrongQuestionKeys = [];
     let topicStats = {};
@@ -2702,7 +2702,7 @@ html body #title-screen.v2317-static-title{position:fixed!important;inset:0!impo
           recentQuestionKeys=[]; storyChapter=0; seenStoryChapters={}; prologueSeen=false;
           learnedSpells=[]; maxMp=3; currentMp=3; gachaPoints=0;
           companions=(window.__bqCompanionMaster || []).map(c=>({...c,owned:false}));
-          gachaHistory=[]; battleCombo=0; wrongQuestionKeys=[]; topicStats={};
+          gachaHistory=[];pendingAllies=[]; battleCombo=0; wrongQuestionKeys=[]; topicStats={};
           dailyGoals={date:'',correct:0,battles:0,categories:[],claimed:false,dirty:true}; ensureDailyGoals();
           weapons.forEach((w,i)=>{w.owned=i===0; w.storyUnlocked=i===0;});
           armors.forEach((a,i)=>a.owned=i===0);
@@ -2787,7 +2787,7 @@ function loadGameData() {
                 gachaPoints = Math.max(0, Number(data.gachaPoints)||0);
     companions = (window.__bqCompanionMaster || []).map(c=>({...c,owned:false}));
                 if(data.companionRosterVersion===1 && Array.isArray(data.companions)) data.companions.forEach((c,i)=>{ const target=c&&c.id!=null?companions.find(x=>String(x.id)===String(c.id)):companions[i]; if(target && c && c.owned) target.owned=true; });
-                gachaHistory = data.companionRosterVersion===1 && Array.isArray(data.gachaHistory)?data.gachaHistory:[];
+                pendingAllies=Array.isArray(data.pendingAllies)?data.pendingAllies:[];gachaHistory = data.companionRosterVersion===1 && Array.isArray(data.gachaHistory)?data.gachaHistory:[];
                 battleCombo = 0;
                 wrongQuestionKeys = Array.isArray(data.wrongQuestionKeys)?data.wrongQuestionKeys.slice(-120):[];
                 topicStats = data.topicStats||{};
@@ -2822,7 +2822,7 @@ function loadGameData() {
             worldWeatherIndex: worldWeatherIndex,
             expansionVersion:800,
             learnedSpells:learnedSpells, maxMp:maxMp, currentMp:currentMp,
-            gachaPoints:gachaPoints, companionRosterVersion:1, companions:companions.map(c=>({id:c.id,owned:!!c.owned})), gachaHistory:gachaHistory.slice(-50),
+            gachaPoints:gachaPoints,pendingAllies, companionRosterVersion:1, companions:companions.map(c=>({id:c.id,owned:!!c.owned})), gachaHistory:gachaHistory.slice(-50),
             wrongQuestionKeys:wrongQuestionKeys.slice(-120), topicStats:topicStats, dailyGoals:dailyGoals
         };
         localStorage.setItem('bunpou_save_v801', JSON.stringify(data));
@@ -4137,7 +4137,7 @@ function showQuestImpact(amount, kind, critical) {
         if(r < 0.0001002) return "SR";
         return "R";
     }
-    function drawCompanion(){window.questAllies?.replay(0,1)}
+    function drawCompanion(){window.questAllies?.collect(0,1)}
     function renderCompanionUI(){
       const box=document.getElementById('companion-list'); if(!box)return;
       ensureDailyGoals();
@@ -8764,9 +8764,9 @@ body.bq-raid-screen-active #bq-ch2-battle-select{display:none!important;}
 </style>
 <script id="bq-ch2-gacha-implementation">(()=>{
 const KEY='bunpou_ch2_gacha_state_v1';const roster=[{id:0,name:'闇のゴースト',rarity:'R',element:'闇',effect:'敵の現在HPの12%に相当するダメージ（HP1残す）',type:'damage30',owned:false},{id:1,name:'岩の小人',rarity:'R',element:'土',effect:'次の不正解ダメージを8%軽減',type:'def',owned:false},{id:2,name:'突風の鷲',rarity:'R',element:'風',effect:'次の攻撃を8%強化',type:'physical',owned:false},{id:3,name:'溶岩の精霊',rarity:'R',element:'炎',effect:'次の攻撃を8%強化',type:'fire',owned:false},{id:4,name:'光の猫騎士',rarity:'R',element:'光',effect:'HPを最大HPの12%回復',type:'hp',owned:false},{id:5,name:'氷海のセイレン',rarity:'SR',element:'水',effect:'MPを最大MPの15%回復',type:'mp',owned:false},{id:6,name:'黄金のペガサス',rarity:'SR',element:'風',effect:'獲得EXP +8%',type:'exp',owned:false},{id:7,name:'森の長老トレント',rarity:'SR',element:'土',effect:'戦闘中にHPを最大HPの12%回復',type:'heal',owned:false},{id:8,name:'太陽の聖騎士ソフィア',rarity:'SR',element:'炎',effect:'次の攻撃を8%強化',type:'atk',owned:false},{id:9,name:'聖なる月の女神セレーネ',rarity:'SSR',element:'光',effect:'次の攻撃を8%強化',type:'magic',owned:false}];
-let points=0,history=[],cleared=[];
-function load(){try{const d=JSON.parse(localStorage.getItem(KEY)||'{}');points=Math.max(0,Number(d.points)||0);history=Array.isArray(d.history)?d.history:[];cleared=Array.isArray(d.cleared)?d.cleared:[];const owned=new Set(Array.isArray(d.owned)?d.owned:[]);roster.forEach(c=>c.owned=owned.has(c.id));}catch(e){points=0;history=[];cleared=[];}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify({joinedV1:true,points,history:history.slice(-100),cleared,owned:roster.filter(c=>c.owned).map(c=>c.id)}));}catch(e){}}
+let points=0,history=[],cleared=[],pending=[];
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY)||'{}');points=Math.max(0,Number(d.points)||0);pending=Array.isArray(d.pending)?d.pending:[];history=Array.isArray(d.history)?d.history:[];cleared=Array.isArray(d.cleared)?d.cleared:[];const owned=new Set(Array.isArray(d.owned)?d.owned:[]);roster.forEach(c=>c.owned=owned.has(c.id));}catch(e){points=0;history=[];cleared=[];}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({joinedV1:true,points,pending,history:history.slice(-100),cleared,owned:roster.filter(c=>c.owned).map(c=>c.id)}));}catch(e){}}
 
 load();
 const earned=new Set(cleared.map(String)).size;
@@ -8775,7 +8775,7 @@ const earned=new Set(cleared.map(String)).size;
   try{converted=!!JSON.parse(localStorage.getItem(KEY)||'{}').joinedV1}catch(e){}
   if(!converted)points=Math.max(points,earned-roster.filter(c=>c.owned).length)
 }
-window.__bqCh2GachaState={get points(){return points},roster,get history(){return history},
+window.__bqCh2GachaState={get points(){return points},get pending(){return pending},award(id){pending.push(id);points++;save()},roster,get history(){return history},
  unlockRoster(count){
   points=Math.max(99,points);
   roster.forEach(c=>c.owned=true);
@@ -8784,7 +8784,7 @@ window.__bqCh2GachaState={get points(){return points},roster,get history(){retur
  },
  join(items,log,cost){
   if(cost>points||items.some(c=>c.owned||!roster.includes(c)))return false;
-  items.forEach(c=>c.owned=true);history.push(...log);points-=cost;save();return true
+  items.forEach(c=>c.owned=true);history.push(...log);points-=cost;pending.splice(0,cost);save();return true
  }};
 })();</script>
 <style id="bq-ch3-gacha-style">
@@ -8814,9 +8814,9 @@ const KEY='bunpou_ch3_gacha_v1';const roster=[
 {id:8,name:'氷霜の竜王ニブルヘイム',rarity:'SSR',element:'氷',effect:'敵の現在HPの30%に相当するダメージ（HP1残す）',type:'damage30'},
 {id:9,name:'創造の女神エアイア',rarity:'UR',element:'光',effect:'敵の現在HPの30%に相当するダメージ＋次の攻撃を20%強化',type:'ur3'}
 ];
-let points=0,history=[],cleared=[];
-function load(){try{const d=JSON.parse(localStorage.getItem(KEY)||'{}');points=Math.max(0,Number(d.points)||0);history=Array.isArray(d.history)?d.history:[];cleared=Array.isArray(d.cleared)?d.cleared:[];const own=new Set(Array.isArray(d.owned)?d.owned:[]);roster.forEach(c=>c.owned=own.has(c.id));}catch(e){}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify({joinedV1:true,points,history:history.slice(-100),cleared,owned:roster.filter(c=>c.owned).map(c=>c.id)}));}catch(e){}}
+let points=0,history=[],cleared=[],pending=[];
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY)||'{}');points=Math.max(0,Number(d.points)||0);pending=Array.isArray(d.pending)?d.pending:[];history=Array.isArray(d.history)?d.history:[];cleared=Array.isArray(d.cleared)?d.cleared:[];const own=new Set(Array.isArray(d.owned)?d.owned:[]);roster.forEach(c=>c.owned=own.has(c.id));}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({joinedV1:true,points,pending,history:history.slice(-100),cleared,owned:roster.filter(c=>c.owned).map(c=>c.id)}));}catch(e){}}
 
 load();
 const earned=new Set(cleared.map(String)).size;
@@ -8825,7 +8825,7 @@ const earned=new Set(cleared.map(String)).size;
   try{converted=!!JSON.parse(localStorage.getItem(KEY)||'{}').joinedV1}catch(e){}
   if(!converted)points=Math.max(points,earned-roster.filter(c=>c.owned).length)
 }
-window.__bqCh3GachaState={get points(){return points},roster,get history(){return history},
+window.__bqCh3GachaState={get points(){return points},get pending(){return pending},award(id){pending.push(id);points++;save()},roster,get history(){return history},
  unlockRoster(count){
   points=Math.max(99,points);
   roster.forEach(c=>c.owned=true);
@@ -8834,7 +8834,7 @@ window.__bqCh3GachaState={get points(){return points},roster,get history(){retur
  },
  join(items,log,cost){
   if(cost>points||items.some(c=>c.owned||!roster.includes(c)))return false;
-  items.forEach(c=>c.owned=true);history.push(...log);points-=cost;save();return true
+  items.forEach(c=>c.owned=true);history.push(...log);points-=cost;pending.splice(0,cost);save();return true
  }};
 })();</script>
 <style id="bq-ch4-gacha-css">
@@ -8874,9 +8874,9 @@ const KEY='bunpou_ch4_gacha_v1';const roster=[
 {id:8,name:'深淵の魔王ルシファー',rarity:'SSR',element:'炎',effect:'敵の現在HPの40%に相当するダメージ（HP1残す）',type:'damage30'},
 {id:9,name:'古代の創造竜エアイア',rarity:'UR',element:'光',effect:'敵の現在HPの50%に相当するダメージ＋次の攻撃を30%強化',type:'ur4'}
 ];
-let points=0,history=[],cleared=[];
-function load(){try{const d=JSON.parse(localStorage.getItem(KEY)||'{}');points=Math.max(0,Number(d.points)||0);history=Array.isArray(d.history)?d.history:[];cleared=Array.isArray(d.cleared)?d.cleared:[];const own=new Set(Array.isArray(d.owned)?d.owned:[]);roster.forEach(c=>c.owned=own.has(c.id));}catch(e){}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify({joinedV1:true,points,history:history.slice(-100),cleared,owned:roster.filter(c=>c.owned).map(c=>c.id)}));}catch(e){}}
+let points=0,history=[],cleared=[],pending=[];
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY)||'{}');points=Math.max(0,Number(d.points)||0);pending=Array.isArray(d.pending)?d.pending:[];history=Array.isArray(d.history)?d.history:[];cleared=Array.isArray(d.cleared)?d.cleared:[];const own=new Set(Array.isArray(d.owned)?d.owned:[]);roster.forEach(c=>c.owned=own.has(c.id));}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({joinedV1:true,points,pending,history:history.slice(-100),cleared,owned:roster.filter(c=>c.owned).map(c=>c.id)}));}catch(e){}}
 
 load();
 const earned=new Set(cleared.map(String)).size;
@@ -8885,7 +8885,7 @@ const earned=new Set(cleared.map(String)).size;
   try{converted=!!JSON.parse(localStorage.getItem(KEY)||'{}').joinedV1}catch(e){}
   if(!converted)points=Math.max(points,earned-roster.filter(c=>c.owned).length)
 }
-window.__bqCh4GachaState={get points(){return points},roster,get history(){return history},
+window.__bqCh4GachaState={get points(){return points},get pending(){return pending},award(id){pending.push(id);points++;save()},roster,get history(){return history},
  unlockRoster(count){
   points=Math.max(99,points);
   roster.forEach(c=>c.owned=true);
@@ -8894,7 +8894,7 @@ window.__bqCh4GachaState={get points(){return points},roster,get history(){retur
  },
  join(items,log,cost){
   if(cost>points||items.some(c=>c.owned||!roster.includes(c)))return false;
-  items.forEach(c=>c.owned=true);history.push(...log);points-=cost;save();return true
+  items.forEach(c=>c.owned=true);history.push(...log);points-=cost;pending.splice(0,cost);save();return true
  }};
 })();</script>
 
@@ -11997,7 +11997,7 @@ function dialog(i,title,body,skip=false){
 }
 function card(i,c,batch=false){
  const spec=stats(i,c);
- return '<button class="palCard '+(c.owned?'':'lock')+'" data-pal="'+c.id+'"><img src="'+art[i][c.id]+'" alt=""><em>'+(i===4?c.rarity:ranks[tier(c.id)])+' · '+(c.owned?'加入済':'未加入')+'</em><b>'+c.name+'</b><small>'+(batch?spec.title:spec.desc)+'</small></button>'
+ return '<button class="palCard '+(c.owned?'':'lock')+'" data-pal="'+c.id+'"><img src="'+art[i][c.id]+'" alt=""><em>'+(i===4?c.rarity:ranks[tier(c.id)])+' · '+(c.result||(c.owned?'加入済':'未加入'))+'</em><b>'+c.name+'</b><small>'+(batch?spec.title:spec.desc)+'</small></button>'
 }
 function reveal(i,items,heading){
  const single=items.length===1,c=items[0],spec=stats(i,c);
@@ -12056,56 +12056,64 @@ const tier=id=>id<5?0:id<8?1:id===8?2:3;
 const recordsFor=i=>i===0?gachaHistory:state(i).history;
 const recent=i=>recordsFor(i).filter(x=>x.encounter&&list(i)[x.id]).slice(-10);
 let awarded=false,last=null;
-function encounter(i){
- if(awarded||!currentEnemy||currentEnemy.tierType==='raid'||enemyCurrentHp>0||i<0||i>3)return;
+function rewardId(i){
  const roll=Math.floor(Math.random()*100);
  const rank=roll<60?0:roll<90?1:roll<98?2:3;
  const pool=list(i).filter(c=>tier(c.id)===rank);
  const c=pool[Math.floor(Math.random()*pool.length)];
- const duplicate=!!c.owned,sp=duplicate?bonus[rank]:0;
- const log={id:c.id,rarity:ranks[rank],duplicate,sp,encounter:true,date:new Date().toISOString()};
- if(i===0){c.owned=true;gachaHistory.push(log)}
- else if(!state(i).join(duplicate?[]:[c],[log],0))return;
- awarded=true;last={i,c,log};companionSP+=sp;skillPoints+=sp
+ return c.id
+}
+function queue(i){
+ const q=i===0?pendingAllies:state(i).pending;
+ // Older saves have a balance but no stored rewards.
+ while(q.length<pt(i))q.push(rewardId(i));
+ return q
+}
+function encounter(i){
+ if(awarded||!currentEnemy||currentEnemy.tierType==='raid'||enemyCurrentHp>0||i<0||i>3)return;
+ const q=queue(i),id=rewardId(i);
+ if(i===0){q.push(id);gachaPoints++}else state(i).award(id);
+ awarded=true;last=i;page=i
 }
 function receipt(){
- if(!last)return;
- const {i,c,log}=last;last=null;
- const panel=document.getElementById('reward-modal-text');
- const line=document.createElement('button');line.type='button';
- line.style.cssText='border:1px solid '+colors[i]+';border-radius:10px;background:#101c33;color:white;cursor:pointer;display:flex;align-items:center;gap:12px;width:100%;padding:8px;text-align:left;margin:10px auto 0;font:700 15px/1.5 system-ui';
- const result=log.duplicate?'加入済み　＋'+log.sp+' SP':'新しい仲間が加入！';
- line.innerHTML='<img width="58" height="58" style="border-radius:7px" src="'+art[i][c.id]+'" alt=""><span>'+log.rarity+'　'+c.name+'<br><strong style="color:'+colors[i]+'">'+result+'</strong></span><small style="margin-left:auto">演出 ▶</small>';
- line.onclick=()=>reveal(i,[c],result);
- panel.appendChild(line);window.__bqCleanAchievements?.syncFromGame()
+ if(last===null)return;
+ const i=last;last=null;
+ document.getElementById('reward-modal-text').insertAdjacentHTML('beforeend','<div class="drop-highlight">🎴 '+labels[i]+'のガチャポイント ＋1　（所持 '+pt(i)+' pt）</div>')
+}
+function collect(i,n){
+ if(box||i<0||i>3||![1,10].includes(n)||pt(i)<n)return;
+ const team=list(i),fresh=new Set(),log=[],items=[];
+ let sp=0;
+ for(const id of queue(i).slice(0,n)){
+  const c=team[id];if(!c)return;
+  const rank=tier(id),duplicate=c.owned||fresh.has(c),gain=duplicate?bonus[rank]:0;
+  if(!duplicate)fresh.add(c);
+  sp+=gain;
+  log.push({id,rarity:ranks[rank],duplicate,sp:gain,encounter:true,date:new Date().toISOString()});
+  items.push({...c,owned:true,result:duplicate?'＋'+gain+' SP':'新加入'})
+ }
+ if(i===0){
+  pendingAllies.splice(0,n);gachaPoints-=n;fresh.forEach(c=>c.owned=true);gachaHistory.push(...log)
+ }else if(!state(i).join([...fresh],log,n))return;
+ skillPoints+=sp;companionSP+=sp;
+ saveGameData();updateUI();render();window.__bqCleanAchievements?.syncFromGame();
+ reveal(i,items,n===1?items[0].result:'10連　新加入 '+fresh.size+'体　＋'+sp+' SP')
 }
 function render(){
  if(!root||!companions.length)return;
  const i=page,team=list(i),logs=i<4?recent(i):[],points=i<4?pt(i):0;
  root.style.cssText=theme(i);
- const tabs=labels.map((s,j)=>'<button data-ch="'+j+'" class="'+(i===j?'on':'')+'">'+s+' '+owned(j).length+'/'+list(j).length+'</button>').join('');
- const intro=i===4?'お正月レイド「九尾の暁狐」を倒すと、こはくが仲間に。初日の鈴で狐火も解除できます。':'この章で勝つたびに仲間が1体登場。再戦も対象です。加入済みなら自動でSPに変わります。<br>R　60%（＋1 SP）　SR　30%（＋2 SP）　SSR　8%（＋4 SP）　UR　2%（＋6 SP）<br>同じランクの仲間は同じ確率で登場します。';
- const buttons=i===4?'<button class="on" data-fox>'+(fox()?'加入演出を見る':'レイドへ')+'</button>':(logs.length?'<button class="on" data-one>直近の出会いを再生</button>':'')+(logs.length===10?'<button data-replay>直近10体の演出を再生</button>':owned(i).length===10?'<button data-team>全員の演出を再生</button>':'')+(points>0?'<button data-gold>旧ポイント '+points+' pt のうち1 ptを150 Gに交換</button>':'');
+ const tabs=labels.map((s,j)=>'<button data-ch="'+j+'" class="'+(i===j?'on':'')+'">'+s+' '+owned(j).length+'/'+list(j).length+(j<4?' ・ '+pt(j)+' pt':'')+'</button>').join('');
+ const intro=i===4?'お正月レイド「九尾の暁狐」を倒すと、こはくが仲間に。初日の鈴で狐火も解除できます。':'クエストクリアでこの章のガチャポイント＋1。再戦も対象です。仲間召喚で受け取ると、重複分はSPになります。<br>R　60%（＋1 SP）　SR　30%（＋2 SP）　SSR　8%（＋4 SP）　UR　2%（＋6 SP）<br>同じランクの仲間は同じ確率で登場します。';
+ const buttons=i===4?'<button class="on" data-fox>'+(fox()?'加入演出を見る':'レイドへ')+'</button>':'<button class="on" data-take="1" '+(points<1?'disabled':'')+'>単発召喚　1 pt</button><button data-take="10" '+(points<10?'disabled':'')+'>10連召喚　10 pt</button>';
  const summary=logs.slice().reverse().map(x=>'<span style="color:'+colors[i]+'">'+team[x.id].name+' '+(x.duplicate?'＋'+x.sp+' SP':'新加入')+'</span>').join('　');
- root.innerHTML='<div class="palTabs">'+tabs+'</div><div class="palHero"><h3>'+themes[i]+(i<4?'　所持 '+skillPoints+' SP':'')+'</h3><p>'+intro+'</p><div class="palBtns">'+buttons+'</div>'+(summary?'<details><summary style="cursor:pointer;margin-top:8px">出会いの記録（最新順）</summary>'+summary+'</details>':'')+'</div><div class="palShelf">'+team.map(c=>card(i,c)).join('')+'</div><p>カードで詳細を表示。再生では報酬は増えません。各章と迎春枠のスキルはそれぞれ1戦1回。割合ダメージはHPを1残し、レイドでは最大3％です。</p>'
-}
-function exchange(i){
- if(i===4||pt(i)<1)return;
- if(i===0)gachaPoints--;else if(!state(i).join([],[],1))return;
- coins+=150;saveGameData();updateUI();render()
-}
-function replay(i,n){
- const items=recent(i).slice(-n).map(x=>list(i)[x.id]);
- if(items.length===n)reveal(i,items,'出会いの記録')
+ root.innerHTML='<div class="palTabs">'+tabs+'</div><div class="palHero"><h3>'+themes[i]+(i<4?'　所持 '+points+' pt　／　'+skillPoints+' SP':'')+'</h3><p>'+intro+'</p><div class="palBtns">'+buttons+'</div>'+(summary?'<details><summary style="cursor:pointer;margin-top:8px">出会いの記録（最新順）</summary>'+summary+'</details>':'')+'</div><div class="palShelf">'+team.map(c=>card(i,c)).join('')+'</div><p>カードで詳細を表示。再生では報酬は増えません。各章と迎春枠のスキルはそれぞれ1戦1回。割合ダメージはHPを1残し、レイドでは最大3％です。</p>'
 }
 root.onclick=e=>{
  const b=e.target.closest('button');if(!b||b.disabled)return;const data=b.dataset;
  if('ch'in data){page=+data.ch;render()}
  if('pal'in data){const c=list(page)[+data.pal];reveal(page,[c],c.owned?'仲間の詳細':'未加入・プレビュー')}
- if('gold'in data)exchange(page);
- if('one'in data)replay(page,1);
- if('replay'in data)replay(page,10);
- if('team'in data)reveal(page,list(page),'全員の記録');
+ if('take'in data)collect(page,+data.take);
  if('fox'in data){if(fox())reveal(4,list(4),'迎春の仲間');else switchTab('raid')}
 };
 function effects(){
@@ -12208,10 +12216,10 @@ function welcome(){
  b.innerHTML='<img style="vertical-align:middle;width:50px;border-radius:8px" src="'+art[4][0]+'"> 暁の子狐・こはく　加入記念 ▶';
  b.onclick=()=>reveal(4,list(4),'迎春の仲間');t.appendChild(b)
 }
-window.drawCompanion=()=>replay(0,1);window.drawCompanionTen=()=>replay(0,10);
+window.drawCompanion=()=>collect(0,1);window.drawCompanionTen=()=>collect(0,10);
 window.__v2200RenderSkillChoice=button;
 function block(dmg){const result=Math.ceil(dmg*(100-guard)/100);guard=0;return result}
-return {render,button,hit,welcome,act,reset,encounter,receipt,replay,block};
+return {render,button,hit,welcome,act,reset,encounter,receipt,collect,block};
 })();
 </script>
 <style>
