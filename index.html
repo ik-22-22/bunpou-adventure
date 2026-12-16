@@ -880,7 +880,7 @@ html body #title-screen.v2317-static-title{position:fixed!important;inset:0!impo
 <dialog id="quest-manual" aria-labelledby="manual-title"><h2 id="manual-title">遊び方</h2>
 <h3>冒険する</h3><p>「章を選ぶ」で第一章を開き、挑戦できる敵を選びます。敵を倒すと次の敵や物語が解放されます。</p>
 <h3>戦う</h3><p>制限時間内に文法問題の答えを選びます。正解したら、通常攻撃か魔法攻撃を選びます。魔法はMPを使います。敵の弱点を確かめましょう。</p>
-<h3>仲間の力を借りる</h3><p>召喚で仲間を手に入れると、正解後に「仲間スキル」を開けます。名前の下にある効果を読んでから選びましょう。</p>
+<h3>仲間召喚と仲間スキル</h3><p>第1〜4章のクエストをクリアするたびに、その章のガチャポイントが1 pt増えます。再戦も対象です。ポイントは章ごとにたまり、ほかの章とは合算できません。</p><p>「仲間召喚」で章を選び、単発（1 pt）か10連（10 pt）で仲間を迎えます。すでにいる仲間が出た場合は、スキルポイント（SP）が増えます。</p><p>仲間が加入すると、正解後に「仲間スキル」を開けます。名前の下にある効果を読んでから選びましょう。</p>
 <h3>育成・記録を見る</h3><p>上部にレベル・HP・MP・所持金が表示されます。冒険メニューの「魔法・スキル」で、能力にSPを割り振ったり、魔法を習得したりできます。「冒険メニュー」から装備・ストーリー・レイドなどを開けます。</p>
 <form method="dialog"><button autofocus>閉じる</button></form></dialog>
 
@@ -969,7 +969,7 @@ html body #title-screen.v2317-static-title{position:fixed!important;inset:0!impo
 <button class="title-btn primary" onclick="drawCompanion()" style="width:auto;padding:10px 16px;">🎴 1回引く（1ポイント）</button>
 <button id="bq-ten-gacha-btn" class="title-btn primary" onclick="drawCompanionTen()" style="width:auto;padding:10px 16px;background:#7c3aed;">🎴 10連ガチャ（10ポイント）</button>
 </div>
-<p>クエストをクリアするたびに、その章のガチャポイントを1獲得。仲間召喚で受け取れます。</p>
+<p>第一章のクエストを1回クリアするごとに、第一章のガチャポイント＋1 pt。再戦も対象です。</p>
 <div class="daily-goals" id="daily-goals-box"></div>
 <h4 style="color:#67e8f9;">【 第一章・仲間図鑑 】</h4>
 <div class="companion-grid" id="companion-list"></div>
@@ -2874,7 +2874,7 @@ function loadGameData() {
           return Array.from({length:j===2?12:20},(_,i)=>progress[i]).every(Boolean)&&saved.points>=99&&saved.owned?.length===10;
         });
         if(!ready){alert('一部の章を保存できませんでした。ブラウザの保存容量を確認してください。');return}
-        alert('全開放しました！\n第一章〜第四章の全72体を討伐済みにしました。\n各章の仲間10体が加入済みです。召喚ポイントは各章99 pt以上です。');
+        alert('全開放しました！\n第一章〜第四章の全72体を討伐済みにしました。\n各章の仲間10体が加入済みです。ガチャポイントは各章99 pt以上です。');
         location.reload();
     }
 
@@ -12104,10 +12104,10 @@ function render(){
  const i=page,team=list(i),logs=i<4?recent(i):[],points=i<4?pt(i):0;
  root.style.cssText=theme(i);
  const tabs=labels.map((s,j)=>'<button data-ch="'+j+'" class="'+(i===j?'on':'')+'">'+s+' '+owned(j).length+'/'+list(j).length+(j<4?' ・ '+pt(j)+' pt':'')+'</button>').join('');
- const intro=i===4?'お正月レイド「九尾の暁狐」を倒すと、こはくが仲間に。初日の鈴で狐火も解除できます。':'クエストクリアでこの章のガチャポイント＋1。再戦も対象です。仲間召喚で受け取ると、重複分はSPになります。<br>R　60%（＋1 SP）　SR　30%（＋2 SP）　SSR　8%（＋4 SP）　UR　2%（＋6 SP）<br>同じランクの仲間は同じ確率で登場します。';
+ const intro=i===4?'お正月レイド「九尾の暁狐」を倒すと、こはくが仲間に。初日の鈴で狐火も解除できます。':labels[i]+'のクエストを1回クリアするごとに、'+labels[i]+'のガチャポイント＋1 pt。再戦も対象です。<br>仲間が加入するのは召喚時です。10連でも同じ仲間が出ることがあり、重複した分はスキルポイント（SP）に変わります。<br>ランク別の出現率　R 60％ ／ SR 30％ ／ SSR 8％ ／ UR 2％（同じランク内では均等）<br>重複1体あたりのSP　R ＋1 ／ SR ＋2 ／ SSR ＋4 ／ UR ＋6';
  const buttons=i===4?'<button class="on" data-fox>'+(fox()?'加入演出を見る':'レイドへ')+'</button>':'<button class="on" data-take="1" '+(points<1?'disabled':'')+'>単発召喚　1 pt</button><button data-take="10" '+(points<10?'disabled':'')+'>10連召喚　10 pt</button>';
  const summary=logs.slice().reverse().map(x=>'<span style="color:'+colors[i]+'">'+team[x.id].name+' '+(x.duplicate?'＋'+x.sp+' SP':'新加入')+'</span>').join('　');
- root.innerHTML='<div class="palTabs">'+tabs+'</div><div class="palHero"><h3>'+themes[i]+(i<4?'　所持 '+points+' pt　／　'+skillPoints+' SP':'')+'</h3><p>'+intro+'</p><div class="palBtns">'+buttons+'</div>'+(summary?'<details><summary style="cursor:pointer;margin-top:8px">出会いの記録（最新順）</summary>'+summary+'</details>':'')+'</div><div class="palShelf">'+team.map(c=>card(i,c)).join('')+'</div><p>カードで詳細を表示。再生では報酬は増えません。各章と迎春枠のスキルはそれぞれ1戦1回。割合ダメージはHPを1残し、レイドでは最大3％です。</p>'
+ root.innerHTML='<div class="palTabs">'+tabs+'</div><div class="palHero"><h3>'+themes[i]+(i<4?'　ガチャポイント '+points+' pt　／　所持SP '+skillPoints:'')+'</h3><p>'+intro+'</p><div class="palBtns">'+buttons+'</div>'+(summary?'<details><summary style="cursor:pointer;margin-top:8px">召喚履歴（直近10体）</summary>'+summary+'</details>':'')+'</div><div class="palShelf">'+team.map(c=>card(i,c)).join('')+'</div><p>カードで詳細を表示。再生では報酬は増えません。各章と迎春枠のスキルはそれぞれ1戦1回。割合ダメージはHPを1残し、レイドでは最大3％です。</p>'
 }
 root.onclick=e=>{
  const b=e.target.closest('button');if(!b||b.disabled)return;const data=b.dataset;
